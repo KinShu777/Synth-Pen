@@ -7,27 +7,34 @@ class AudioSynth:
         self.sample_rate = sample_rate
         self.frequency = 440.0
         self.volume = 0.0
-        self.panning = 0.0  # -1.0 (Left) to +1.0 (Right)
-        self.phase = 0.0
+        self.panning = 0.0
         self.stream = None
 
+        # FIX: Track the continuous angular phase instead of raw time steps
+        self.phase = 0.0
+
     def _audio_callback(self, outdata, frames, time_info, status):
-        """Generates continuous audio samples with live volume, frequency, and stereo panning."""
-        t = (self.phase + np.arange(frames)) / self.sample_rate
-        self.phase += frames
+        """Generates continuous click-free audio by accumulating phase dynamically."""
+        # 1. Calculate how much phase angle changes per sample at the current frequency
+        # Delta Phase = 2 * PI * Freq / Sample_Rate
+        phase_step = 2 * np.pi * self.frequency / self.sample_rate
 
-        # Base audio wave
-        sine_wave = np.sin(2 * np.pi * self.frequency * t)
+        # 2. Build a continuous array of phase angles for this block of frames
+        phase_array = self.phase + np.arange(frames) * phase_step
 
-        # Calculate linear panning multipliers for left and right channels
-        # If panning is 0.0 (center) -> both are 0.5
-        # If panning is -1.0 (left)  -> left is 1.0, right is 0.0
+        # 3. Save the final ending phase step so the next audio block starts exactly where this one left off
+        self.phase = (self.phase + frames * phase_step) % (2 * np.pi)
+
+        # 4. Compute the smooth glitch-free wave
+        sine_wave = np.sin(phase_array)
+
+        # Linear stereo panning calculation
         left_gain = 0.5 * (1.0 - self.panning)
         right_gain = 0.5 * (1.0 + self.panning)
 
-        # Apply volume *and* channel-specific panning multiplier
-        outdata[:, 0] = sine_wave * self.volume * left_gain  # Left Channel
-        outdata[:, 1] = sine_wave * self.volume * right_gain  # Right Channel
+        # Apply gains to speaker channels
+        outdata[:, 0] = sine_wave * self.volume * left_gain
+        outdata[:, 1] = sine_wave * self.volume * right_gain
 
     def start(self):
         self.stream = sd.OutputStream(
@@ -49,5 +56,4 @@ class AudioSynth:
         self.frequency = max(80.0, min(value, 2000.0))
 
     def set_panning(self, value: float):
-        """Setter to update audio pan position dynamically (-1.0 to 1.0)."""
         self.panning = max(-1.0, min(value, 1.0))
