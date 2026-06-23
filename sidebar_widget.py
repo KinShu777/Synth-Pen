@@ -5,9 +5,17 @@ from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QComboBo
     QSlider, QWidget, QInputDialog
 from PySide6.QtGui import QPainter, QColor, QFont
 from PySide6.QtCore import Qt
-import scale_utils
 
 PRESETS_FILE = "presets.json"
+
+# Core factory defaults to fall back on if disk file is empty
+FACTORY_PRESETS = {
+    "Cosmic Sine (Smooth)": "np.sin(p)",
+    "Retro Chiptune (Square)": "np.sign(np.sin(p))",
+    "Neon Sawtune (Aggressive)": "np.arctan(np.tan(p / 2))",
+    "Alien FM (Modulated)": "np.sin(p + np.sin(p_mod) * 4)",
+    "Deep Cyber Drone": "np.sin(p) * np.cos(p_mod * 0.25)"
+}
 
 
 class ControlSidebar(QFrame):
@@ -22,7 +30,7 @@ class ControlSidebar(QFrame):
             QLabel { color: #8e93ac; font-family: Consolas; font-size: 11px; font-weight: bold; }
         """)
 
-        # Load Presets from JSON Disk file container storage vault
+        # Load presets with automatic factory recovery fallback
         self.presets = self.load_presets()
 
         self.layout = QVBoxLayout(self)
@@ -39,7 +47,7 @@ class ControlSidebar(QFrame):
         self.instrument_menu.currentIndexChanged.connect(self.handle_preset_change)
         self.layout.addWidget(self.instrument_menu)
 
-        # CUSTOM FORMULA INPUT FIELD SETUP (HIDDEN BY DEFAULT)
+        # CUSTOM FORMULA INPUT FIELD SETUP
         self.formula_label = QLabel("CUSTOM MATH FORMULA:")
         self.formula_label.hide()
         self.layout.addWidget(self.formula_label)
@@ -52,12 +60,14 @@ class ControlSidebar(QFrame):
 
         self.layout.addSpacing(10)
 
-        # 2. NEW: SCALE QUANTIZATION DROP-DOWN PANEL SELECTOR
+        # 2. SCALE QUANTIZATION DROP-DOWN
         self.layout.addWidget(QLabel("MUSICAL KEY SCALE LOCK:"))
         self.scale_menu = QComboBox(self)
+        import scale_utils
         self.scale_menu.addItems(list(scale_utils.SCALES.keys()))
         self.scale_menu.setStyleSheet(
             "QComboBox { background-color: #232630; color: #e6e6f5; border: 2px solid #282c37; padding: 5px; font-family: Consolas; font-size: 11px; }")
+        # CRITICAL: Triggers a full canvas grid refresh when user selects a different scale lock
         self.scale_menu.currentIndexChanged.connect(lambda: self.main_window.canvas.update())
         self.layout.addWidget(self.scale_menu)
 
@@ -97,7 +107,7 @@ class ControlSidebar(QFrame):
         self.gain_slider.valueChanged.connect(lambda val: self.audio.set_master_gain(val / 100.0))
         self.layout.addWidget(self.gain_slider)
 
-        # 6. VERTICAL PEN PRESSURE LEVEL MONITOR MODULE CONTAINER
+        # 6. VERTICAL PEN PRESSURE LEVEL MONITOR MODULE
         self.layout.addSpacing(10)
         self.layout.addWidget(QLabel("LIVE PEN PRESSURE MONITOR:"))
         self.v_bar = QWidget(self)
@@ -106,10 +116,20 @@ class ControlSidebar(QFrame):
         self.layout.addWidget(self.v_bar)
 
     def load_presets(self):
+        """Loads presets from file, generating factory backups cleanly if empty."""
         if os.path.exists(PRESETS_FILE):
-            with open(PRESETS_FILE, "r") as f:
-                return json.load(f)
-        return {}
+            try:
+                with open(PRESETS_FILE, "r") as f:
+                    data = json.load(f)
+                    if data:  # If file exists but is empty dict, fallback
+                        return data
+            except Exception:
+                pass
+
+        # If file is empty or broken, save factory setups immediately to repair it
+        with open(PRESETS_FILE, "w") as f:
+            json.dump(FACTORY_PRESETS, f, indent=4)
+        return dict(FACTORY_PRESETS)
 
     def save_presets_to_disk(self):
         with open(PRESETS_FILE, "w") as f:
@@ -129,11 +149,8 @@ class ControlSidebar(QFrame):
                 self.formula_label.show()
                 self.input_field.show()
                 self.input_field.setText("np.sin(p)")
-
-                # Save into dictionary and write immediately to presets.json disk space!
                 self.presets[name] = "np.sin(p)"
                 self.save_presets_to_disk()
-
                 self.instrument_menu.insertItem(self.instrument_menu.count() - 1, name)
                 self.instrument_menu.setCurrentText(name)
             else:
