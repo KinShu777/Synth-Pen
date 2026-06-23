@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QWidget, QLineEdit, QVBoxLayout, QLabel
+from PySide6.QtWidgets import QWidget, QLineEdit, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 from PySide6.QtGui import QTabletEvent, QPainter, QColor, QFont
 from PySide6.QtCore import Qt
 
@@ -7,42 +7,68 @@ class PenAudioSynthWindow(QWidget):
     def __init__(self, audio_engine):
         super().__init__()
         self.audio = audio_engine
-        self.setWindowTitle("Equation Parser PenSynth")
-        self.resize(600, 400)
+        self.setWindowTitle("Multi-Oscillator Customizable PenSynth")
+        self.resize(600, 460)
 
         self._pressure_pct = 0.0
         self._live_x = 0.0
         self._live_y = 0.0
 
-        # Create UI Text Input Field for formulas
-        self.layout = QVBoxLayout(self)
-        self.layout.setAlignment(Qt.AlignTop)
+        # Master Vertical Layout
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setAlignment(Qt.AlignTop)
 
-        self.label = QLabel("Enter Wave Equation (Use 't' for phase, 'np.sin', etc.):")
-        self.label.setStyleSheet("color: #6e738c; font-family: Consolas; font-size: 12px;")
-        self.layout.addWidget(self.label)
+        # --- EQUATION FIELD ---
+        self.label = QLabel("Enter Wave Equation:")
+        self.label.setStyleSheet("color: #6e738c; font-family: Consolas; font-size: 12px; margin-top: 5px;")
+        self.main_layout.addWidget(self.label)
 
         self.input_field = QLineEdit(self)
         self.input_field.setText("np.sin(t)")
         self.input_field.setStyleSheet("""
-            QLineEdit {
-                background-color: #232630;
-                color: #e6e6f5;
-                border: 2px solid #282c37;
-                border-radius: 6px;
-                padding: 6px;
-                font-family: Consolas;
-                font-size: 14px;
-            }
-            QLineEdit:focus {
-                border: 2px solid #7856ff;
-            }
+            QLineEdit { background-color: #232630; color: #e6e6f5; border: 2px solid #282c37; 
+                        border-radius: 6px; padding: 6px; font-family: Consolas; font-size: 14px; }
+            QLineEdit:focus { border: 2px solid #7856ff; }
         """)
-        # Connect text changes instantly to our audio generator engine!
         self.input_field.textChanged.connect(self.audio.set_formula)
-        self.layout.addWidget(self.input_field)
+        self.main_layout.addWidget(self.input_field)
 
+        # --- OSCILLATOR TOGGLE BUTTONS ---
+        self.osc_label = QLabel("Active Oscillators:")
+        self.osc_label.setStyleSheet("color: #6e738c; font-family: Consolas; font-size: 12px; margin-top: 10px;")
+        self.main_layout.addWidget(self.osc_label)
+
+        self.button_layout = QHBoxLayout()
+        self.buttons = []
+
+        # Style guide for our control buttons
+        btn_style = """
+            QPushButton { background-color: #232630; color: #a0a5c0; border: 2px solid #282c37; 
+                          border-radius: 6px; padding: 8px; font-family: Consolas; font-weight: bold; }
+            QPushButton:hover { background-color: #2a2e3d; }
+            QPushButton:checked { background-color: #7856ff; color: white; border: 2px solid #967bb6; }
+        """
+
+        for i in range(1, 5):
+            btn = QPushButton(f"{i} Note" if i == 1 else f"{i} Notes", self)
+            btn.setCheckable(True)
+            btn.setStyleSheet(btn_style)
+            if i == 4:
+                btn.setChecked(True)  # Start with full chord active
+
+            btn.clicked.connect(lambda checked, count=i: self.change_osc_mode(count))
+            self.button_layout.addWidget(btn)
+            self.buttons.append(btn)
+
+        self.main_layout.addLayout(self.button_layout)
         self.setAttribute(Qt.WA_AcceptTouchEvents, False)
+
+    def change_osc_mode(self, active_count):
+        """Unchecks other buttons, highlights the selected button, and updates the engine."""
+        for idx, btn in enumerate(self.buttons):
+            btn.setChecked((idx + 1) == active_count)
+        self.audio.set_osc_count(active_count)
+        self.update()
 
     def tabletEvent(self, event: QTabletEvent):
         # 1. VOLUME
@@ -86,7 +112,8 @@ class PenAudioSynthWindow(QWidget):
         p.drawEllipse(int(self._live_x) - 4, int(self._live_y) - 4, 8, 8)
 
         # Readout text overlays
-        p.setFont(QFont("Consolas", 16, QFont.Bold))
+        p.setFont(QFont("Consolas", 15, QFont.Bold))
         p.setPen(QColor(230, 230, 245))
-        p.drawText(40, h - 110, w, 30, Qt.AlignLeft, f"Pitch: {round(self.audio.frequency, 1)} Hz")
-        p.drawText(40, h - 80, w, 30, Qt.AlignLeft, f"Volume: {self._pressure_pct}%")
+        p.drawText(40, h - 130, w, 25, Qt.AlignLeft, f"Pitch: {round(self.audio.frequency, 1)} Hz")
+        p.drawText(40, h - 105, w, 25, Qt.AlignLeft, f"Volume: {self._pressure_pct}%")
+        p.drawText(40, h - 80, w, 25, Qt.AlignLeft, f"Active Layer Stack: {self.audio.osc_count} Engine(s)")
