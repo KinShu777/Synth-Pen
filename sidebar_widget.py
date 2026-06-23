@@ -53,13 +53,13 @@ class ControlSidebar(QFrame):
         self.instrument_menu.currentIndexChanged.connect(self.handle_preset_change)
         self.layout.addWidget(self.instrument_menu)
 
-        # NEW: DELETE CUSTOM PRESET OPTION BUTTON
+        # DELETE CUSTOM PRESET OPTION BUTTON
         self.delete_btn = QPushButton("🗑️ Delete Selected Custom Preset", self)
         self.delete_btn.setStyleSheet(
             "QPushButton { background-color: #2d1e25; color: #ff4878; border: 1px solid #4a1f2b; padding: 4px; font-family: Consolas; font-size: 10px; font-weight: bold; border-radius: 4px; } QPushButton:hover { background-color: #3d222d; }")
         self.delete_btn.setFocusPolicy(Qt.NoFocus)
         self.delete_btn.clicked.connect(self.delete_current_preset)
-        self.delete_btn.hide()  # Hidden initially unless evaluating a user custom note
+        self.delete_btn.hide()
         self.layout.addWidget(self.delete_btn)
 
         # EMBEDDED MATH EQUATION GRAPH PANEL
@@ -150,7 +150,7 @@ class ControlSidebar(QFrame):
         self.release_slider.valueChanged.connect(self.update_envelope_parameters)
         self.layout.addWidget(self.release_slider)
 
-        # NEW: EMERGENCY SYSTEM AUDIO PANIC RESCUE SWITCH
+        # EMERGENCY SYSTEM AUDIO PANIC RESCUE SWITCH
         self.layout.addSpacing(8)
         self.panic_btn = QPushButton("⚠️ AUDIO PANIC RESET SWITCH", self)
         self.panic_btn.setStyleSheet(
@@ -186,7 +186,6 @@ class ControlSidebar(QFrame):
             del self.presets[current_text]
             self.save_presets_to_disk()
 
-            # Remove item from combo dropdown index fields cleanly
             idx = self.instrument_menu.currentIndex()
             self.instrument_menu.removeItem(idx)
             self.instrument_menu.setCurrentIndex(0)
@@ -230,7 +229,6 @@ class ControlSidebar(QFrame):
     def handle_preset_change(self, index):
         current_text = self.instrument_menu.currentText()
 
-        # Guard mechanism: Toggle the delete button visibility based on factory lock states
         if current_text not in FACTORY_PRESETS and current_text != "➕ Add Custom Formula...":
             self.delete_btn.show()
         else:
@@ -268,4 +266,4 @@ class ControlSidebar(QFrame):
         if self.text_toggle.isChecked():
             p.setFont(QFont("Consolas", 9, QFont.Bold))
             p.setPen(QColor(240, 240, 255))
-            p.drawText(0, 0, w, h, Qt.AlignCenter, f"PEN AMP: {int(self.audio.pen_volume * 100)}%")
+            p.drawText(0, 0, w, h, Qt.AlignCenter, f"SURFACE AMP: {int(self.audio.pen_volume * 100)}%")
