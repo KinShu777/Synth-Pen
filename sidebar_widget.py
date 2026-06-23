@@ -17,9 +17,13 @@ FACTORY_PRESETS = {
     "Warm Pillow Lofi": "np.sin(p) * 0.7 + np.sin(p * 0.5) * 0.3",
     "Glass Echo Bell": "np.sin(p) * np.exp(-0.2 * (p % (2 * np.pi)))",
     "Submerged Organ": "(np.sin(p) + np.sin(p * 2) * 0.3) / 1.3",
-    "Velvet Dream Pad": "np.sin(p + np.sin(p) * 0.5) * 0.6"
+    "Velvet Dream Pad": "np.sin(p + np.sin(p) * 0.5) * 0.6",
+     "Liquid Laser Lead": "np.sin(p + np.cos(p * 2.5) * 1.2)",
+    "Vowel Talker Box": "np.sin(p) * np.abs(np.sin(p * 0.5))",
+    "Overdriven Tube": "np.tanh(np.sin(p) * 2.5) * 0.8",
+    "Harmonic Horizon": "(np.sin(p) + np.sin(p * 3) * 0.4 + np.sin(p * 5) * 0.2) / 1.6"
 }
-
+}
 
 class ControlSidebar(QFrame):
     def __init__(self, audio_engine, main_window):
