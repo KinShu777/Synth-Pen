@@ -94,8 +94,16 @@ class AudioSynth:
                     pass
             kb_signal = np.clip(kb_signal, -1.0, 1.0) * (kb_env_array * 0.70 * self.master_gain)
 
-        outdata[:, 0] = (pen_signal * (0.5 * (1.0 - self.pen_panning))) + (kb_signal * (0.5 * (1.0 - self.kb_panning)))
-        outdata[:, 1] = (pen_signal * (0.5 * (1.0 + self.pen_panning))) + (kb_signal * (0.5 * (1.0 + self.kb_panning)))
+        # --- LINEAR PAN LAW FOR TRUE SPEAKER COMPATIBILITY ---
+        left_pan_gain = 0.5 * (1.0 - self.pen_panning)
+        right_pan_gain = 0.5 * (1.0 + self.pen_panning)
+
+        kb_left_gain = 0.5 * (1.0 - self.kb_panning)
+        kb_right_gain = 0.5 * (1.0 + self.kb_panning)
+
+        # Build final mixed output channels
+        outdata[:, 0] = (pen_signal * left_pan_gain) + (kb_signal * kb_left_gain)
+        outdata[:, 1] = (pen_signal * right_pan_gain) + (kb_signal * kb_right_gain)
 
     def start(self):
         self.stream = sd.OutputStream(channels=2, callback=self._audio_callback, samplerate=self.sample_rate)

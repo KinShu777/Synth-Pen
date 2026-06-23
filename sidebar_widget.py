@@ -13,7 +13,11 @@ FACTORY_PRESETS = {
     "Retro Chiptune (Square)": "np.sign(np.sin(p))",
     "Neon Sawtune (Aggressive)": "np.arctan(np.tan(p / 2))",
     "Alien FM (Modulated)": "np.sin(p + np.sin(p_mod) * 4)",
-    "Deep Cyber Drone": "np.sin(p) * np.cos(p_mod * 0.25)"
+    "Deep Cyber Drone": "np.sin(p) * np.cos(p_mod * 0.25)",
+    "Warm Pillow Lofi": "np.sin(p) * 0.7 + np.sin(p * 0.5) * 0.3",
+    "Glass Echo Bell": "np.sin(p) * np.exp(-0.2 * (p % (2 * np.pi)))",
+    "Submerged Organ": "(np.sin(p) + np.sin(p * 2) * 0.3) / 1.3",
+    "Velvet Dream Pad": "np.sin(p + np.sin(p) * 0.5) * 0.6"
 }
 
 
