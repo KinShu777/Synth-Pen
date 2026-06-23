@@ -1,14 +1,13 @@
 # sidebar_widget.py
 import json
 import os
-from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton, QCheckBox, \
-    QSlider, QWidget, QInputDialog
+from PySide6.QtWidgets import QFrame, QVBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton, QCheckBox, QSlider, \
+    QWidget, QInputDialog
 from PySide6.QtGui import QPainter, QColor, QFont
 from PySide6.QtCore import Qt
+from formula_graph_widget import FormulaGraphWidget
 
 PRESETS_FILE = "presets.json"
-
-# Core factory defaults to fall back on if disk file is empty
 FACTORY_PRESETS = {
     "Cosmic Sine (Smooth)": "np.sin(p)",
     "Retro Chiptune (Square)": "np.sign(np.sin(p))",
@@ -30,9 +29,7 @@ class ControlSidebar(QFrame):
             QLabel { color: #8e93ac; font-family: Consolas; font-size: 11px; font-weight: bold; }
         """)
 
-        # Load presets with automatic factory recovery fallback
         self.presets = self.load_presets()
-
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(15, 20, 15, 20)
         self.layout.setAlignment(Qt.AlignTop)
@@ -44,8 +41,18 @@ class ControlSidebar(QFrame):
         self.instrument_menu.addItem("➕ Add Custom Formula...")
         self.instrument_menu.setStyleSheet(
             "QComboBox { background-color: #232630; color: #e6e6f5; border: 2px solid #282c37; padding: 5px; font-family: Consolas; font-size: 11px; }")
+
+        # --- FIX: FORBID FOCUS CAPTURE TO PREVENT PRESET POPPING SHORTCUTS ---
+        self.instrument_menu.setFocusPolicy(Qt.NoFocus)
+
         self.instrument_menu.currentIndexChanged.connect(self.handle_preset_change)
         self.layout.addWidget(self.instrument_menu)
+
+        # EMBEDDED MATH EQUATION WAVE SHAPE PREVIEW GRAPH PANEL
+        self.layout.addSpacing(5)
+        self.layout.addWidget(QLabel("WAVE SHAPE ANALYSIS PREVIEW:"))
+        self.graph_widget = FormulaGraphWidget(self)
+        self.layout.addWidget(self.graph_widget)
 
         # CUSTOM FORMULA INPUT FIELD SETUP
         self.formula_label = QLabel("CUSTOM MATH FORMULA:")
@@ -54,7 +61,7 @@ class ControlSidebar(QFrame):
         self.input_field = QLineEdit(self)
         self.input_field.setStyleSheet(
             "QLineEdit { background-color: #12141a; color: #7856ff; padding: 5px; font-family: Consolas; font-size: 11px; border: 1px solid #282c37; }")
-        self.input_field.textChanged.connect(self.audio.set_formula)
+        self.input_field.textChanged.connect(self.handle_manual_formula_entry)
         self.input_field.hide()
         self.layout.addWidget(self.input_field)
 
@@ -67,66 +74,99 @@ class ControlSidebar(QFrame):
         self.scale_menu.addItems(list(scale_utils.SCALES.keys()))
         self.scale_menu.setStyleSheet(
             "QComboBox { background-color: #232630; color: #e6e6f5; border: 2px solid #282c37; padding: 5px; font-family: Consolas; font-size: 11px; }")
-        # CRITICAL: Triggers a full canvas grid refresh when user selects a different scale lock
+
+        # --- FIX: FORBID FOCUS CAPTURE HERE TOO ---
+        self.scale_menu.setFocusPolicy(Qt.NoFocus)
+
         self.scale_menu.currentIndexChanged.connect(lambda: self.main_window.canvas.update())
         self.layout.addWidget(self.scale_menu)
 
+        # (Keep the remaining buttons, checkboxes, sliders, and volume bars exactly as they are)
         self.layout.addSpacing(10)
-
-        # 3. HARMONIC VOICE CORES CONTROLLER BUTTONS
         self.layout.addWidget(QLabel("CHORD HARMONIC CORES:"))
         self.buttons = []
         btn_style = "QPushButton { background-color: #232630; color: #a0a5c0; border: 1px solid #282c37; border-radius: 4px; padding: 5px; font-family: Consolas; font-size: 10px; text-align: left; padding-left: 8px; } QPushButton:checked { background-color: #7856ff; color: white; }"
         for i in range(1, 5):
-            btn = QPushButton(f" C-{i} Voice Chord Stacking" if i > 1 else f" C-1 Solo Note Core Tracking", self)
+            btn = QPushButton(f" C-{i} Harmonic Voice Cluster" if i > 1 else f" C-1 Solo Note Core Tracking", self)
             btn.setCheckable(True)
             btn.setStyleSheet(btn_style)
+            btn.setFocusPolicy(Qt.NoFocus)  # Guard buttons too
             if i == 4: btn.setChecked(True)
             btn.clicked.connect(lambda checked, count=i: self.change_osc_mode(count))
             self.layout.addWidget(btn)
             self.buttons.append(btn)
 
         self.layout.addSpacing(10)
-
-        # 4. SHOW NUMERIC OPTION CHECKBOX
         self.text_toggle = QCheckBox("Show Numeric % Readout", self)
         self.text_toggle.setChecked(True)
+        self.text_toggle.setFocusPolicy(Qt.NoFocus)
         self.text_toggle.setStyleSheet("QCheckBox { color: #a0a5c0; font-family: Consolas; font-size: 11px; }")
         self.text_toggle.stateChanged.connect(lambda: self.main_window.canvas.update())
         self.layout.addWidget(self.text_toggle)
 
         self.layout.addSpacing(10)
-
-        # 5. MASTER VOLUME GAIN SLIDER CONTROL
         self.layout.addWidget(QLabel("MASTER GAIN LEVEL SLIDER:"))
         self.gain_slider = QSlider(Qt.Horizontal, self)
         self.gain_slider.setRange(0, 100)
         self.gain_slider.setValue(80)
+        self.gain_slider.setFocusPolicy(Qt.NoFocus)
         self.gain_slider.setStyleSheet(
             "QSlider::groove:horizontal { border: 1px solid #282c37; height: 5px; background: #232630; } QSlider::handle:horizontal { background: #7856ff; width: 12px; margin: -4px 0; border-radius: 6px; }")
         self.gain_slider.valueChanged.connect(lambda val: self.audio.set_master_gain(val / 100.0))
         self.layout.addWidget(self.gain_slider)
 
-        # 6. VERTICAL PEN PRESSURE LEVEL MONITOR MODULE
         self.layout.addSpacing(10)
-        self.layout.addWidget(QLabel("LIVE PEN PRESSURE MONITOR:"))
+        self.attack_label = QLabel("ATTACK RISE TIME (0.05s):")
+        self.layout.addWidget(self.attack_label)
+        self.attack_slider = QSlider(Qt.Horizontal, self)
+        self.attack_slider.setRange(1, 100)
+        self.attack_slider.setValue(5)
+        self.attack_slider.setFocusPolicy(Qt.NoFocus)
+        self.attack_slider.setStyleSheet(
+            "QSlider::groove:horizontal { border: 1px solid #282c37; height: 5px; background: #232630; } QSlider::handle:horizontal { background: #ff4878; width: 12px; margin: -4px 0; border-radius: 6px; }")
+        self.attack_slider.valueChanged.connect(self.update_envelope_parameters)
+        self.layout.addWidget(self.attack_slider)
+
+        self.layout.addSpacing(5)
+        self.release_label = QLabel("RELEASE TRAIL TIME (0.40s):")
+        self.layout.addWidget(self.release_label)
+        self.release_slider = QSlider(Qt.Horizontal, self)
+        self.release_slider.setRange(1, 200)
+        self.release_slider.setValue(40)
+        self.release_slider.setFocusPolicy(Qt.NoFocus)
+        self.release_slider.setStyleSheet(
+            "QSlider::groove:horizontal { border: 1px solid #282c37; height: 5px; background: #232630; } QSlider::handle:horizontal { background: #ff4878; width: 12px; margin: -4px 0; border-radius: 6px; }")
+        self.release_slider.valueChanged.connect(self.update_envelope_parameters)
+        self.layout.addWidget(self.release_slider)
+
+        self.layout.addSpacing(10)
+        self.layout.addWidget(QLabel("LIVE PEN PRESSURE LEVEL METER:"))
         self.v_bar = QWidget(self)
-        self.v_bar.setFixedHeight(60)
+        self.v_bar.setFixedHeight(50)
         self.v_bar.paintEvent = self.paint_vertical_volume_bar
         self.layout.addWidget(self.v_bar)
 
+        self.graph_widget.update_formula(self.presets[self.instrument_menu.currentText()])
+
+    def handle_manual_formula_entry(self, formula_str):
+        self.audio.set_formula(formula_str)
+        self.graph_widget.update_formula(formula_str)
+
+    def update_envelope_parameters(self):
+        attack_secs = self.attack_slider.value() / 100.0
+        release_secs = self.release_slider.value() / 100.0
+        self.attack_label.setText(f"ATTACK RISE TIME ({attack_secs:.2f}s):")
+        self.release_label.setText(f"RELEASE TRAIL TIME ({release_secs:.2f}s):")
+        self.audio.set_envelope_times(attack_secs, release_secs)
+
     def load_presets(self):
-        """Loads presets from file, generating factory backups cleanly if empty."""
         if os.path.exists(PRESETS_FILE):
             try:
                 with open(PRESETS_FILE, "r") as f:
                     data = json.load(f)
-                    if data:  # If file exists but is empty dict, fallback
-                        return data
+                    if data: return data
             except Exception:
                 pass
-
-        # If file is empty or broken, save factory setups immediately to repair it
         with open(PRESETS_FILE, "w") as f:
             json.dump(FACTORY_PRESETS, f, indent=4)
         return dict(FACTORY_PRESETS)
@@ -158,7 +198,9 @@ class ControlSidebar(QFrame):
         else:
             self.formula_label.hide()
             self.input_field.hide()
-            self.audio.set_formula(self.presets[current_text])
+            formula = self.presets[current_text]
+            self.audio.set_formula(formula)
+            self.graph_widget.update_formula(formula)
         self.main_window.canvas.update()
 
     def paint_vertical_volume_bar(self, event):
@@ -166,13 +208,11 @@ class ControlSidebar(QFrame):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.v_bar.width(), self.v_bar.height()
         p.fillRect(0, 0, w, h, QColor(30, 33, 43))
-
-        fill_h = int(h * self.audio.volume)
+        fill_h = int(h * self.audio.pen_volume)
         if fill_h > 0:
-            color = QColor(255, 72, 120) if self.audio.volume > 0.8 else QColor(120, 86, 255)
+            color = QColor(255, 72, 120) if self.audio.pen_volume > 0.8 else QColor(120, 86, 255)
             p.fillRect(0, h - fill_h, w, fill_h, color)
-
         if self.text_toggle.isChecked():
             p.setFont(QFont("Consolas", 10, QFont.Bold))
             p.setPen(QColor(240, 240, 255))
-            p.drawText(0, 0, w, h, Qt.AlignCenter, f"{int(self.main_window.canvas._pressure_pct)}%")
+            p.drawText(0, 0, w, h, Qt.AlignCenter, f"{int(self.audio.pen_volume * 100)}%")
