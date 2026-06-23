@@ -10,7 +10,7 @@ class PenAudioSynthWindow(QWidget):
     def __init__(self, audio_engine):
         super().__init__()
         self.audio = audio_engine
-        self.setWindowTitle("Studio Space Synth Workspace Panel")
+        self.setWindowTitle("Synth Pen v1.0")
         self.resize(880, 620)  # Slightly taller to comfortably clear the new piano display keys
         self.setFocusPolicy(Qt.StrongFocus)
 
