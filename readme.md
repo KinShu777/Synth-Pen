@@ -64,3 +64,5 @@ Select a preset from the Instrument Preset Selection menu (e.g., Warm Pillow Lof
 Set your musical scale preference via the Scale Lock drop-down box to watch the performance canvas light up valid note paths.
 
 Left-click and drag your mouse (or hover/press your tablet stylus) over the dark canvas area to slide notes, and use your left hand to overlay chords across the home row keys!
+
+Lemme know what features you would like to see.
